@@ -1,0 +1,89 @@
+### ---- Report (never push) ----
+Report/
+
+### ---- Data / confidential (never push) ----
+*.csv
+*.tsv
+*.rda
+*.rds
+Dataset/data/
+Dataset/build/
+ml/output/
+**/pacc-raw-input/
+
+### ---- Python ----
+venv/
+env/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+
+### ---- Node / JS ----
+node_modules/
+package-lock.json
+npm-shrinkwrap.json
+
+### ---- Build artifacts (software/hardware) ----
+build/
+*.exe
+*.o
+*.obj
+*.dll
+*.lib
+*.a
+*.so
+*.pyd
+*.vcd
+*.vvp
+
+### ---- Vivado / Xilinx project junk (huge + regenerable) ----
+Vivado/**/*.cache/
+Vivado/**/*.hw/
+Vivado/**/*.ip_user_files/
+Vivado/**/*.runs/
+Vivado/**/*.sim/
+Vivado/**/*.srcs/
+*.jou
+*.log
+*.str
+*.wdb
+*.pb
+*.dcp
+.Xil/
+
+### ---- Hyperledger Fabric secrets/crypto material (NEVER push) ----
+**/crypto-config/
+**/organizations/**/msp/
+**/organizations/**/tls/
+**/*_sk
+**/keystore/
+**/*.pem
+**/*.crt
+**/*.key
+channel-artifacts/
+fabric-samples/test-network/organizations/
+fabric-samples/**/*.tar.gz
+*.tar.gz
+
+### ---- LaTeX build junk (if Report ever gets unignored locally) ----
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.out
+*.run.xml
+*.synctex.gz
+*.toc
+*.xdv
+
+### ---- OS / editor ----
+.DS_Store
+Thumbs.db
+.vscode/

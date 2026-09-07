@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ADNI Covariate-Adjusted Markov Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,450;0,9..144,550;0,9..144,650;1,9..144,450&family=Quicksand:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F6F3FB;
+    --panel: rgba(255, 255, 255, 0.78);
+    --panel-solid: #FFFFFF;
+    --panel-border: rgba(163, 141, 214, 0.18);
+
+    --ink: #453C63;
+    --ink-dim: #6E6389;
+    --muted: #9992AD;
+
+    --lavender: #B6A2E8;
+    --lavender-rgb: 182, 162, 232;
+    --lavender-deep: #7A63B8;
+
+    --orchid: #CBA0E3;
+    --orchid-rgb: 203, 160, 227;
+    --orchid-deep: #9955C4;
+
+    --iris: #9C8FDE;
+    --iris-rgb: 156, 143, 222;
+    --iris-deep: #5F4FAE;
+
+    --danger-soft: rgba(217, 142, 142, 0.14);
+    --danger-deep: #A85F5F;
+
+    --space-1: 0.4rem;
+    --space-2: 0.8rem;
+    --space-3: 1.2rem;
+    --space-4: 1.6rem;
+    --space-5: 2.4rem;
+    --space-6: 3.2rem;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Quicksand', 'Inter', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background-image:
+      radial-gradient(circle at 12% -8%, rgba(var(--lavender-rgb), 0.30), transparent 45%),
+      radial-gradient(circle at 88% 4%, rgba(var(--orchid-rgb), 0.24), transparent 42%),
+      radial-gradient(circle at 50% 115%, rgba(var(--iris-rgb), 0.20), transparent 50%),
+      radial-gradient(circle, rgba(182, 162, 232, 0.35) 1px, transparent 1.4px);
+    background-size: auto, auto, auto, 34px 34px;
+    background-position: 0 0, 0 0, 0 0, 0 0;
+    background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+  }
+
+  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 2px solid var(--iris-deep);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  }
+
+  /* ---------------- Top rail ---------------- */
+  .top-rail {
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 1.4rem 3rem 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+  }
+
+  .brand-mark {
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+    background: linear-gradient(135deg, var(--iris-deep), var(--orchid-deep));
+    display: grid;
+    place-items: center;
+  }
+
+  .brand-mark svg { width: 13px; height: 13px; }
+
+  .top-rail .clock {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+
+  @media (max-width: 900px) {
+    .top-rail { padding: 1.2rem 1.25rem 0; }
+    .top-rail .clock { display: none; }
+  }
+
+  /* ---------------- Masthead ---------------- */
+  .masthead {
+    position: relative;
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 2rem 3rem 2.6rem;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 340px);
+    gap: var(--space-5);
+    align-items: center;
+  }
+
+  @media (max-width: 980px) {
+    .masthead { grid-template-columns: 1fr; padding: 1.8rem 1.25rem 2rem; }
+    .chain-figure { display: none; }
+  }
+
+  .status-row {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    margin-bottom: 1.1rem;
+    position: relative;
+    z-index: 1;
+  }
+
+  .pulse-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff, var(--lavender) 60%);
+    box-shadow: 0 0 0 0 rgba(var(--lavender-rgb), 0.55), 0 0 8px rgba(var(--lavender-rgb), 0.6);
+    animation: pulse 2.6s ease-in-out infinite;
+    flex-shrink: 0;
+  }
+
+  @keyframes pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(var(--lavender-rgb), 0.45), 0 0 8px rgba(var(--lavender-rgb), 0.5); }
+    70%  { box-shadow: 0 0 0 10px rgba(var(--lavender-rgb), 0), 0 0 8px rgba(var(--lavender-rgb), 0.5); }
+    100% { box-shadow: 0 0 0 0 rgba(var(--lavender-rgb), 0), 0 0 8px rgba(var(--lavender-rgb), 0.5); }
+  }
+
+  .status-row .eyebrow {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .masthead h1 {
+    position: relative;
+    z-index: 1;
+    font-family: 'Fraunces', serif;
+    font-weight: 550;
+    font-style: italic;
+    font-size: clamp(2rem, 3.2vw, 2.9rem);
+    margin: 0 0 0.7rem;
+    letter-spacing: -0.01em;
+    line-height: 1.08;
+    background: linear-gradient(100deg, var(--iris-deep) 10%, var(--lavender-deep) 55%, var(--orchid-deep) 95%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    max-width: 20ch;
+  }
+
+  .masthead > .masthead-copy > p {
+    position: relative;
+    z-index: 1;
+    margin: 0;
+    color: var(--ink-dim);
+    font-size: 1rem;
+    max-width: 54ch;
+    line-height: 1.65;
+  }
+
+  .badge-row {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 1.5rem;
+  }
+
+  .badge {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.02em;
+    color: var(--ink-dim);
+    border: 1px solid var(--panel-border);
+    background: rgba(255, 255, 255, 0.55);
+    padding: 0.4rem 0.8rem;
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    box-shadow: 0 2px 10px -6px rgba(122, 99, 184, 0.25);
+  }
+
+  .badge .dot { width: 6px; height: 6px; border-radius: 50%; }
+  .badge .dot.lavender { background: var(--lavender); }
+  .badge .dot.orchid { background: var(--orchid); }
+  .badge .dot.iris { background: var(--iris); }
+
+  /* ---- signature: 3-state chain diagram ---- */
+  .chain-figure {
+    position: relative;
+    z-index: 1;
+    background: rgba(255, 255, 255, 0.55);
+    border: 1px solid var(--panel-border);
+    border-radius: 20px;
+    padding: 1.1rem 1rem 0.9rem;
+    box-shadow: 0 18px 36px -22px rgba(122, 99, 184, 0.35);
+  }
+
+  .chain-figure svg { width: 100%; height: auto; display: block; }
+
+  .chain-figure figcaption {
+    margin-top: 0.55rem;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.63rem;
+    letter-spacing: 0.06em;
+    text-align: center;
+    color: var(--muted);
+  }
+
+  .chain-node-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-weight: 500;
+    font-size: 11px;
+  }
+
+  .chain-edge {
+    fill: none;
+    stroke: url(#chainGradient);
+    stroke-width: 1.6;
+    marker-end: url(#chainArrow);
+  }
+
+  .chain-loop {
+    fill: none;
+    stroke: rgba(122, 99, 184, 0.35);
+    stroke-width: 1.3;
+    stroke-dasharray: 2.5 3;
+  }
+
+  /* ---------------- Layout ---------------- */
+  .layout {
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 0.5rem 3rem 4.5rem;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: var(--space-4);
+    align-items: start;
+  }
+
+  .compare-rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    padding-top: 5rem;
+  }
+
+  .compare-rail .line {
+    width: 1px;
+    flex: 1;
+    min-height: 60px;
+    background: linear-gradient(180deg, transparent, var(--panel-border) 20%, var(--panel-border) 80%, transparent);
+  }
+
+  .compare-rail .arrow-chip {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    background: var(--panel-solid);
+    border: 1px solid var(--panel-border);
+    border-radius: 999px;
+    padding: 0.35rem 0.55rem;
+    box-shadow: 0 4px 12px -6px rgba(122, 99, 184, 0.3);
+  }
+
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; padding: 0.5rem 1.25rem 3rem; gap: 1.6rem; }
+    .compare-rail { display: none; }
+  }
+
+  .card {
+    position: relative;
+    background: var(--panel);
+    backdrop-filter: blur(16px);
+    border: 1px solid var(--panel-border);
+    border-radius: 22px;
+    padding: 1.7rem 1.8rem 1.95rem;
+    box-shadow: 0 22px 44px -26px rgba(122, 99, 184, 0.32);
+  }
+
+  .card::before {
+    content: "";
+    position: absolute;
+    top: -1px; left: 1.6rem; right: 1.6rem;
+    height: 4px;
+    border-radius: 4px;
+    filter: blur(0.3px);
+  }
+
+  .card.baseline::before { background: linear-gradient(90deg, var(--iris), var(--lavender), transparent); }
+  .card.forecast::before { background: linear-gradient(90deg, var(--orchid), var(--lavender), transparent); }
+
+  .card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1.05rem;
+  }
+
+  .card-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.66rem;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    margin: 0 0 0.35rem;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .card.baseline .card-label { color: var(--iris-deep); }
+  .card.forecast .card-label { color: var(--lavender-deep); }
+
+  .card h2 {
+    font-family: 'Fraunces', serif;
+    font-weight: 550;
+    font-size: 1.4rem;
+    margin: 0;
+    color: var(--ink);
+  }
+
+  .card-step {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.68rem;
+    color: var(--muted);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 0.28rem 0.5rem;
+    white-space: nowrap;
+    margin-top: 0.15rem;
+  }
+
+  /* ---------------- Matrix heatmap ---------------- */
+  .matrix-wrap { overflow-x: auto; border-radius: 10px; }
+
+  table.matrix {
+    border-collapse: separate;
+    border-spacing: 5px;
+    width: 100%;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.79rem;
+    table-layout: fixed;
+  }
+
+  table.matrix th, table.matrix td {
+    padding: 0.65rem 0.4rem;
+    text-align: center;
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+
+  table.matrix thead th {
+    background: transparent;
+    color: var(--muted);
+    font-weight: 500;
+    font-size: 0.66rem;
+    letter-spacing: 0.05em;
+  }
+
+  table.matrix tbody th {
+    background: rgba(182, 162, 232, 0.08);
+    color: var(--ink-dim);
+    font-weight: 500;
+    text-align: left;
+    font-size: 0.66rem;
+    padding-left: 0.75rem;
+    border-radius: 10px;
+  }
+
+  table.matrix td {
+    border: 1px solid rgba(122, 99, 184, 0.08);
+    font-weight: 600;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    opacity: 0;
+    animation: cellIn 0.45s ease forwards;
+  }
+
+  table.matrix td:hover {
+    transform: scale(1.07);
+    box-shadow: 0 6px 16px -8px rgba(122, 99, 184, 0.4);
+    cursor: default;
+  }
+
+  @keyframes cellIn {
+    from { opacity: 0; transform: translateY(5px) scale(0.97); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  table.matrix.baseline-table td { color: var(--iris-deep); }
+  table.matrix.forecast-table td { color: var(--orchid-deep); }
+
+  /* ---------------- Single State UI ---------------- */
+  .single-state-card {
+    background: rgba(255, 255, 255, 0.6);
+    border: 1px solid var(--panel-border);
+    border-radius: 16px;
+    padding: 1.2rem;
+    box-shadow: 0 4px 18px -6px rgba(122, 99, 184, 0.15);
+  }
+
+  .single-state-header {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--ink-dim);
+    margin-bottom: 1.2rem;
+  }
+
+  .state-badge {
+    background: linear-gradient(100deg, var(--lavender-deep), var(--orchid-deep));
+    color: #FFFFFF;
+    font-weight: 600;
+    padding: 0.25rem 0.65rem;
+    border-radius: 8px;
+    font-size: 0.72rem;
+  }
+
+  .bars-container { display: flex; flex-direction: column; gap: 0.9rem; }
+
+  .bar-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .bar-info {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.76rem;
+    color: var(--ink-dim);
+  }
+
+  .bar-row.dominant .bar-info {
+    color: var(--orchid-deep);
+    font-weight: 600;
+  }
+
+  .bar-track {
+    height: 10px;
+    background: rgba(182, 162, 232, 0.15);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--lavender), var(--orchid-deep));
+    border-radius: 999px;
+    transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .bar-row.dominant .bar-fill {
+    background: linear-gradient(90deg, var(--iris-deep), var(--orchid-deep));
+  }
+
+  .matrix-note {
+    margin-top: 1.05rem;
+    font-size: 0.78rem;
+    color: var(--muted);
+    line-height: 1.55;
+  }
+
+  /* ---------------- Forecast form ---------------- */
+  form { display: flex; flex-direction: column; gap: 0.95rem; margin-bottom: 1.5rem; }
+
+  .form-section-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.63rem;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0.1rem 0 -0.2rem;
+  }
+
+  .field-row { display: flex; gap: 0.8rem; }
+  .field-row .field { flex: 1; }
+
+  .field label {
+    display: block;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.69rem;
+    letter-spacing: 0.02em;
+    color: var(--ink-dim);
+    font-weight: 500;
+    margin-bottom: 0.4rem;
+  }
+
+  .field input, .field select {
+    width: 100%;
+    padding: 0.62rem 0.75rem;
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    font-family: 'Quicksand', sans-serif;
+    font-weight: 500;
+    font-size: 0.92rem;
+    background: rgba(255, 255, 255, 0.7);
+    color: var(--ink);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .field input:focus, .field select:focus {
+    outline: none;
+    border-color: var(--lavender);
+    box-shadow: 0 0 0 4px rgba(var(--lavender-rgb), 0.16);
+  }
+
+  .field-hint {
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-top: -0.3rem;
+    line-height: 1.55;
+  }
+
+  button.run {
+    align-self: flex-start;
+    margin-top: 0.25rem;
+    padding: 0.72rem 1.5rem;
+    border: none;
+    border-radius: 999px;
+    font-family: 'Quicksand', sans-serif;
+    font-weight: 600;
+    font-size: 0.87rem;
+    cursor: pointer;
+    color: #FFFFFF;
+    background: linear-gradient(100deg, var(--lavender-deep), var(--orchid-deep));
+    box-shadow: 0 10px 26px -10px rgba(var(--lavender-rgb), 0.65);
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  button.run:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 12px 30px -8px rgba(var(--lavender-rgb), 0.75);
+  }
+
+  button.run:active { transform: translateY(0); }
+
+  .loading { color: var(--muted); font-size: 0.83rem; font-family: 'IBM Plex Mono', monospace; }
+  .empty {
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-style: italic;
+    border: 1px dashed var(--panel-border);
+    border-radius: 14px;
+    padding: 1.4rem 1.1rem;
+    text-align: center;
+  }
+
+  .error-msg {
+    background: var(--danger-soft);
+    color: var(--danger-deep);
+    border: 1px solid rgba(217, 142, 142, 0.35);
+    border-radius: 12px;
+    padding: 0.65rem 0.85rem;
+    font-size: 0.83rem;
+  }
+
+  /* ---------------- Footer ---------------- */
+  .footnote {
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 0 3rem 3rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--muted);
+    font-size: 0.78rem;
+    line-height: 1.6;
+  }
+
+  .footnote svg { flex-shrink: 0; opacity: 0.7; }
+
+  @media (max-width: 900px) {
+    .footnote { padding: 0 1.25rem 2.5rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="top-rail">
+  <div class="brand">
+    <span class="brand-mark">
+      <svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="3" cy="8" r="2" fill="white"/>
+        <circle cx="13" cy="3" r="2" fill="white" opacity="0.85"/>
+        <circle cx="13" cy="13" r="2" fill="white" opacity="0.6"/>
+        <path d="M5 7.4L11 4M5 8.6L11 12" stroke="white" stroke-width="1"/>
+      </svg>
+    </span>
+    <span>ADNI &middot; Markov Console</span>
+  </div>
+  <span class="clock">3-state &middot; 1st-order &middot; discrete-time</span>
+</div>
+
+<div class="masthead">
+  <div class="masthead-copy">
+    <div class="status-row">
+      <span class="pulse-dot"></span>
+      <span class="eyebrow">Longitudinal modeling &middot; gentle forecast</span>
+    </div>
+    <h1>Covariate-adjusted Markov console</h1>
+    <p>Compare the population-average transition matrix against a multinomial logistic regression forecast that adjusts for time elapsed, hippocampal volume, and MMSE score.</p>
+    <div class="badge-row">
+      <span class="badge"><span class="dot iris"></span>3 disease states</span>
+      <span class="badge"><span class="dot lavender"></span>multinomial logistic regression</span>
+      <span class="badge"><span class="dot orchid"></span>baseline: empirical matrix</span>
+    </div>
+  </div>
+
+  <figure class="chain-figure">
+    <svg viewBox="0 0 300 190" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="chainGradient" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#9C8FDE"/>
+          <stop offset="100%" stop-color="#CBA0E3"/>
+        </linearGradient>
+        <marker id="chainArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0 0L10 5L0 10z" fill="#9955C4"/>
+        </marker>
+      </defs>
+
+      <!-- self-loops -->
+      <path class="chain-loop" d="M46 40 C 20 20, 20 60, 46 56"></path>
+      <path class="chain-loop" d="M150 40 C 124 20, 124 60, 150 56"></path>
+      <path class="chain-loop" d="M254 40 C 228 20, 228 60, 254 56"></path>
+
+      <!-- forward transitions -->
+      <path class="chain-edge" d="M78 48 C 100 48, 122 48, 142 48"></path>
+      <path class="chain-edge" d="M182 48 C 204 48, 226 48, 246 48"></path>
+
+      <!-- relapse-style long edge -->
+      <path class="chain-edge" d="M238 62 C 180 130, 120 130, 62 62" opacity="0.55"></path>
+
+      <!-- nodes -->
+      <circle cx="46" cy="48" r="26" fill="#FFFFFF" stroke="#9C8FDE" stroke-width="1.6"/>
+      <text x="46" y="52" text-anchor="middle" class="chain-node-label" fill="#5F4FAE">CN</text>
+
+      <circle cx="150" cy="48" r="26" fill="#FFFFFF" stroke="#B6A2E8" stroke-width="1.6"/>
+      <text x="150" y="52" text-anchor="middle" class="chain-node-label" fill="#7A63B8">MCI</text>
+
+      <circle cx="254" cy="48" r="26" fill="#FFFFFF" stroke="#CBA0E3" stroke-width="1.6"/>
+      <text x="254" y="52" text-anchor="middle" class="chain-node-label" fill="#9955C4">AD</text>
+    </svg>
+    <figcaption>state space &middot; CN &rarr; MCI &rarr; AD</figcaption>
+  </figure>
+</div>
+
+<div class="layout">
+
+  <div class="card baseline">
+    <div class="card-head">
+      <div>
+        <p class="card-label"><span class="dot iris" style="width:6px;height:6px;border-radius:50%;background:var(--iris);display:inline-block;"></span>Empirical baseline</p>
+        <h2>Population-average matrix</h2>
+      </div>
+      <span class="card-step">step: t &rarr; t+1</span>
+    </div>
+    <div class="matrix-wrap" id="baseline-wrap">
+      <p class="loading">Loading matrix&hellip;</p>
+    </div>
+    <p class="matrix-note">One-step transition probabilities pooled across all patients, independent of clinical covariates.</p>
+  </div>
+
+  <div class="compare-rail" aria-hidden="true">
+    <span class="line"></span>
+    <span class="arrow-chip">vs</span>
+    <span class="line"></span>
+  </div>
+
+  <div class="card forecast">
+    <div class="card-head">
+      <div>
+        <p class="card-label"><span class="dot orchid" style="width:6px;height:6px;border-radius:50%;background:var(--orchid);display:inline-block;"></span>Model-adjusted</p>
+        <h2>Covariate-adjusted forecast</h2>
+      </div>
+      <span class="card-step">custom horizon</span>
+    </div>
+
+    <form id="forecast-form">
+      <p class="form-section-label">Patient profile</p>
+      <div class="field-row">
+        <div class="field">
+          <label for="current-state">Baseline Diagnosis</label>
+          <select id="current-state" name="current_state">
+            <option value="ALL">None</option>
+            {% for s in states %}
+              <option value="{{ s }}">{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="delta-months">Months elapsed</label>
+          <input type="number" id="delta-months" name="delta_months" value="60" step="1">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="hippo-z">Hippocampus (z-score)</label>
+          <input type="number" id="hippo-z" name="hippocampus_z" value="-1.5" step="0.1">
+        </div>
+        <div class="field">
+          <label for="mmse-raw">MMSE score (0-30)</label>
+          <input type="number" id="mmse-raw" name="mmse" value="27" step="1" min="0" max="30">
+        </div>
+      </div>
+      <p class="field-hint">Enter the patient's actual MMSE score &mdash; it's normalized automatically using the training cohort's mean and standard deviation.</p>
+      <button type="submit" class="run">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 2L13 8L4 14V2Z" fill="white"/></svg>
+        Generate forecast
+      </button>
+    </form>
+
+    <div class="matrix-wrap" id="forecast-wrap">
+      <p class="empty">Set a profile above and generate a forecast to see the covariate-adjusted results.</p>
+    </div>
+  </div>
+
+</div>
+
+<p class="footnote">
+  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="8" cy="8" r="6.5" stroke="#9992AD"/><path d="M8 7.2V11.3M8 5.1V5.9" stroke="#9992AD" stroke-width="1.1" stroke-linecap="round"/></svg>
+  Transition probabilities are model estimates for research use and are not a clinical diagnosis. CN &middot; cognitively normal &nbsp;&bull;&nbsp; MCI &middot; mild cognitive impairment &nbsp;&bull;&nbsp; AD &middot; Alzheimer's disease.
+</p>
+
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+
+</body>
+</html>
