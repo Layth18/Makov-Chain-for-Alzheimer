@@ -62,17 +62,33 @@ function renderSingleStateForecast(container, data, selectedState) {
   container.innerHTML = html;
 }
 
-async function loadBaseline() {
+async function loadBaseline(months = 12) {
   const wrap = document.getElementById('baseline-wrap');
   try {
-    const res = await fetch('/api/baseline-matrix');
+    const res = await fetch(`/api/baseline-matrix?months=${encodeURIComponent(months)}`);
     const data = await res.json();
+    if (!res.ok) {
+      showError(wrap, data.error);
+      return;
+    }
     renderMatrix(wrap, data, 'baseline-table', 262);
+    document.getElementById('baseline-horizon').textContent = `horizon: ${data.delta_months} months`;
   } catch (err) {
-    wrap.innerHTML =
-      '<p class="error-msg">Could not reach the server. Check that the Flask app is running.</p>';
+    showError(wrap, 'Could not reach the server. Check that the Flask app is running.');
   }
 }
+
+function showError(container, message) {
+  const p = document.createElement('p');
+  p.className = 'error-msg';
+  p.textContent = message;  // textContent: never interpret server text as HTML
+  container.replaceChildren(p);
+}
+
+const FORM_FIELDS = [
+  'delta_months', 'model', 'current_state', 'age', 'female', 'education',
+  'apoe4', 'mmse', 'cdrsb', 'faq', 'hippocampus_z',
+];
 
 function initForecastForm() {
   document
@@ -80,10 +96,9 @@ function initForecastForm() {
     .addEventListener('submit', async (e) => {
       e.preventDefault();
 
-      const delta_months = document.getElementById('delta-months').value;
-      const hippocampus_z = document.getElementById('hippo-z').value;
-      const mmse = document.getElementById('mmse-raw').value;
-      const current_state = document.getElementById('current-state').value;
+      const form = e.target;
+      const payload = {};
+      FORM_FIELDS.forEach((name) => (payload[name] = form.elements[name].value));
       const wrap = document.getElementById('forecast-wrap');
 
       wrap.innerHTML = '<p class="loading">Generating forecast&hellip;</p>';
@@ -92,17 +107,12 @@ function initForecastForm() {
         const res = await fetch('/api/forecast', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            delta_months,
-            hippocampus_z,
-            mmse,
-            current_state,
-          }),
+          body: JSON.stringify(payload),
         });
 
         const data = await res.json();
         if (!res.ok) {
-          wrap.innerHTML = `<p class="error-msg">${data.error}</p>`;
+          showError(wrap, data.error);
           return;
         }
 
@@ -114,11 +124,12 @@ function initForecastForm() {
 
         const note = document.createElement('p');
         note.className = 'matrix-note';
-        note.textContent = `MMSE ${data.mmse_raw} normalized to a z-score of ${data.mmse_z} for the model.`;
+        const modelName = data.model === 'ctmc' ? 'Markov CTMC' : 'logistic regression';
+        note.textContent = `${modelName}, ${data.delta_months}-month horizon, model ${data.model_version.slice(0, 12)}.`;
         wrap.appendChild(note);
+        loadBaseline(data.delta_months);
       } catch (err) {
-        wrap.innerHTML =
-          '<p class="error-msg">Could not reach the server. Check that the Flask app is running.</p>';
+        showError(wrap, 'Could not reach the server. Check that the Flask app is running.');
       }
     });
 }

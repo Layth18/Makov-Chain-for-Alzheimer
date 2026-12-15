@@ -1,0 +1,12 @@
+{
+  "model_version": "740c03e9445a02a383a0f473ed70caaff7a39a895b28d9ee02bc2387dab74a9e",
+  "vectors": 207,
+  "max_abs_probability_error": 0.00010985991082745894,
+  "mean_abs_probability_error": 8.935942583740362e-06,
+  "scaling_exponent_max": 13,
+  "formats": {
+    "inputs": "Q16.16",
+    "intensities": "Q8.24",
+    "matrices": "Q2.30"
+  }
+}

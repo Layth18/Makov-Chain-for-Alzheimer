@@ -6,6 +6,8 @@ Report/
 *.tsv
 *.rda
 *.rds
+Dataset/*
+!Dataset/run_pipeline.R
 Dataset/data/
 Dataset/build/
 ml/output/
@@ -42,12 +44,17 @@ build/
 *.vvp
 
 ### ---- Vivado / Xilinx project junk (huge + regenerable) ----
-Vivado/**/*.cache/
-Vivado/**/*.hw/
-Vivado/**/*.ip_user_files/
-Vivado/**/*.runs/
-Vivado/**/*.sim/
-Vivado/**/*.srcs/
+# The hardware is rebuilt from Models/hardware/vivado/build.tcl; no project files are kept.
+# (Written with the exact case: on Windows git ignores case, and a bare "Vivado/"
+# would also hide Models/hardware/vivado/, which holds the build script.)
+Models/Vivado/
+Models/hardware/vivado/reports/
+*.cache/
+*.hw/
+*.ip_user_files/
+*.runs/
+*.sim/
+usage_statistics_webtalk.*
 *.jou
 *.log
 *.str

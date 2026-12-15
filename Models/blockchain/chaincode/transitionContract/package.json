@@ -1,10 +1,15 @@
 {
   "name": "transitionContract",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Alzheimer patient state transition ledger",
   "main": "index.js",
-  "engines": { "node": ">=18" },
-  "scripts": { "start": "fabric-chaincode-node start" },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "fabric-chaincode-node start",
+    "test": "node --test test/transitionContract.test.js"
+  },
   "dependencies": {
     "fabric-contract-api": "^2.5.4",
     "fabric-shim": "^2.5.4"
