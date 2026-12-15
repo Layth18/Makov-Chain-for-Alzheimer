@@ -1,6 +1,6 @@
 {
   "name": "transitionContract",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "Alzheimer patient state transition ledger",
   "main": "index.js",
   "engines": {

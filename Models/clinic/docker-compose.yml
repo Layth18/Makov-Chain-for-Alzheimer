@@ -1,0 +1,23 @@
+# Development database for the clinic station.
+#   docker compose up -d        (from Models/clinic; reads POSTGRES_PASSWORD from .env)
+# A clinic in production runs PostgreSQL on its own server, with backups and
+# encryption at rest, and points DATABASE_URL at it.
+services:
+  db:
+    image: postgres:16
+    container_name: clinic-postgres
+    environment:
+      POSTGRES_DB: clinic
+      POSTGRES_USER: clinic
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in Models/clinic/.env}
+    ports:
+      - "127.0.0.1:5432:5432"     # reachable from this machine only
+    volumes:
+      - clinic-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clinic -d clinic"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  clinic-db:

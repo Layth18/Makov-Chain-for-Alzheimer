@@ -1,10 +1,14 @@
-"""Markov Console: population vs covariate-adjusted transition forecasts.
+"""Markov Console (public) and clinic station (/clinic, doctors only).
 
     python web/app.py            (from the Models/ folder; needs artifacts/model.json,
                                   produced by `python -m alzmarkov.train`)
+
+The console works on its own. The clinic station also needs PostgreSQL and the
+Fabric network: see clinic/README.md. PORT overrides the default port 5000.
 """
 
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -12,9 +16,14 @@ from flask import Flask, jsonify, render_template, request
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # make `alzmarkov` importable
 from alzmarkov.forecast import Forecaster  # noqa: E402
+from clinic.config import secret_key  # noqa: E402
+from clinic.views import create_blueprint  # noqa: E402
 
 app = Flask(__name__)
+app.config.update(SECRET_KEY=secret_key(), SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
+                  SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE") == "1")
 forecaster = Forecaster.load()
+app.register_blueprint(create_blueprint(forecaster), url_prefix="/clinic")
 
 # Web form field -> (model covariate, min, max, step of the form input)
 FIELDS = {
@@ -96,4 +105,5 @@ def api_forecast():
 
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5000)
+    # debug only when asked: the debugger must never be reachable on a clinic network
+    app.run(debug=os.environ.get("FLASK_DEBUG") == "1", port=int(os.environ.get("PORT", "5000")))

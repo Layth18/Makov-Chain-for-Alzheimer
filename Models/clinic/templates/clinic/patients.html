@@ -1,0 +1,40 @@
+{% extends "clinic/base.html" %}
+{% block title %}Patients{% endblock %}
+{% block content %}
+<div class="card-head">
+  <div>
+    <h1>Patients</h1>
+    <p class="sub">Clinical records stay in the clinic database; the ledger holds their fingerprints.</p>
+  </div>
+  <a class="button" href="{{ url_for('clinic.new_patient') }}">New patient</a>
+</div>
+
+<div class="card">
+  <form class="search" method="get" role="search">
+    <input name="q" value="{{ query }}" placeholder="Patient number or name" aria-label="Search patients">
+    <button class="secondary" type="submit">Search</button>
+  </form>
+  <div class="table-wrap" style="margin-top: 1rem">
+    <table>
+      <thead><tr><th>Patient</th><th>Name</th><th class="num">Age</th><th>Last diagnosis</th><th>Last visit</th>
+        <th class="num">Visits</th><th>Ledger</th></tr></thead>
+      <tbody>
+      {% for p in patients %}
+        <tr>
+          <td class="mono"><a href="{{ url_for('clinic.patient', patient_id=p.id) }}">{{ p.code }}</a></td>
+          <td>{{ p.full_name }}</td>
+          <td class="num">{{ ((p.last_visit or p.enrolled_on) - p.birth_date).days // 365 }}</td>
+          <td>{% if p.last_diagnosis %}<span class="dx {{ p.last_diagnosis }}">{{ p.last_diagnosis }}</span>{% else %}<span class="muted">no visit</span>{% endif %}</td>
+          <td>{{ p.last_visit or '' }}</td>
+          <td class="num">{{ p.n_visits }}</td>
+          <td>{% if p.n_unanchored %}<span class="status pending">{{ p.n_unanchored }} not anchored</span>
+              {% elif p.n_visits %}<span class="status recorded">all anchored</span>{% endif %}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="empty">No patient{% if query %} matches “{{ query }}”{% endif %}.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -7,73 +7,23 @@
  *   node submit.js record < records.json    submit a JSON array of transitions (batches of 50)
  *   node submit.js history <patientHash>    print a patient's recorded transitions
  *
- * Configuration (environment variables, defaults match fabric-samples/test-network):
- *   TEST_NETWORK   path to fabric-samples/test-network
- *   CHANNEL        mychannel          CHAINCODE   transitioncc
- *   MSP_ID         Org1MSP            ORG_DOMAIN  org1.example.com
- *   PEER_ENDPOINT  localhost:7051     PEER_HOST   peer0.org1.example.com
+ * Configuration: see fabric.js. With a ledger initialised for doctors only
+ * (InitLedger default), writes from this script are refused: use clinic.js, or
+ * initialise with writerRoles '[]' for a bulk historical import.
  */
 
-const fs = require('node:fs');
-const path = require('node:path');
-const crypto = require('node:crypto');
-const grpc = require('@grpc/grpc-js');
-const { connect, hash, signers } = require('@hyperledger/fabric-gateway');
+const { config, identityFromMsp, withContract: withIdentity, decode, readStdin, errorMessage } = require('./fabric');
 
-const env = (name, fallback) => process.env[name] || fallback;
-const TEST_NETWORK = env('TEST_NETWORK', path.resolve(__dirname, '..', 'fabric-samples', 'test-network'));
-const CHANNEL = env('CHANNEL', 'mychannel');
-const CHAINCODE = env('CHAINCODE', 'transitioncc');
-const MSP_ID = env('MSP_ID', 'Org1MSP');
-const ORG_DOMAIN = env('ORG_DOMAIN', 'org1.example.com');
-const PEER_ENDPOINT = env('PEER_ENDPOINT', 'localhost:7051');
-const PEER_HOST = env('PEER_HOST', `peer0.${ORG_DOMAIN}`);
 const BATCH_SIZE = 50;
 
-const orgDir = path.join(TEST_NETWORK, 'organizations', 'peerOrganizations', ORG_DOMAIN);
-const userMsp = path.join(orgDir, 'users', `User1@${ORG_DOMAIN}`, 'msp');
-
-function firstFile(dir) {
-    const files = fs.readdirSync(dir);
-    if (files.length === 0) throw new Error(`No file in ${dir}`);
-    return path.join(dir, files[0]);
-}
-
-async function withContract(fn) {
-    const tlsCert = fs.readFileSync(path.join(orgDir, 'peers', PEER_HOST, 'tls', 'ca.crt'));
-    const client = new grpc.Client(PEER_ENDPOINT, grpc.credentials.createSsl(tlsCert), {
-        'grpc.ssl_target_name_override': PEER_HOST,
-    });
-    const gateway = connect({
-        client,
-        identity: { mspId: MSP_ID, credentials: fs.readFileSync(firstFile(path.join(userMsp, 'signcerts'))) },
-        signer: signers.newPrivateKeySigner(crypto.createPrivateKey(fs.readFileSync(firstFile(path.join(userMsp, 'keystore'))))),
-        hash: hash.sha256,
-        evaluateOptions: () => ({ deadline: Date.now() + 5000 }),
-        submitOptions: () => ({ deadline: Date.now() + 30000 }),
-        commitStatusOptions: () => ({ deadline: Date.now() + 60000 }),
-    });
-    try {
-        return await fn(gateway.getNetwork(CHANNEL).getContract(CHAINCODE));
-    } finally {
-        gateway.close();
-        client.close();
-    }
-}
-
-const decode = (bytes) => JSON.parse(Buffer.from(bytes).toString('utf8'));
-
-async function readStdin() {
-    const chunks = [];
-    for await (const chunk of process.stdin) chunks.push(chunk);
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
-}
+// submit.js acts as the organisation's User1 (historical import); doctors use clinic.js.
+const withContract = (fn) => withIdentity(identityFromMsp(config.userMspDir), fn);
 
 async function main() {
     const [command, arg] = process.argv.slice(2);
 
     if (command === 'init') {
-        const result = await withContract(c => c.submitTransaction('InitLedger', arg || '["Org1MSP"]'));
+        const result = await withContract(c => c.submitTransaction('InitLedger', arg || '["Org1MSP"]', '[]'));
         console.log('writers:', decode(result));
     } else if (command === 'record') {
         const records = await readStdin();
@@ -99,7 +49,6 @@ async function main() {
 }
 
 main().catch((err) => {
-    console.error(err.message || err);
-    if (err.details) console.error(JSON.stringify(err.details));
+    console.error(errorMessage(err));
     process.exitCode = 1;
 });

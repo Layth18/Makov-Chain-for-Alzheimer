@@ -1,0 +1,159 @@
+{% extends "clinic/base.html" %}
+{% block title %}{{ patient.code }}{% endblock %}
+{% block content %}
+{% set ref_day = latest.visit_date if latest else patient.enrolled_on %}
+<div class="card-head">
+  <div>
+    <h1>{{ patient.full_name }}</h1>
+    <p class="sub"><span class="mono">{{ patient.code }}</span> · enrolled {{ patient.enrolled_on }}
+      {% if latest %} · last diagnosis <span class="dx {{ latest.diagnosis }}">{{ latest.diagnosis }}</span>{% endif %}</p>
+  </div>
+  <a class="button secondary" href="{{ url_for('clinic.patients') }}">All patients</a>
+</div>
+
+<div class="card">
+  <dl class="facts">
+    <div><dt>Age at last visit</dt><dd>{{ latest.age if latest else ((ref_day - patient.birth_date).days / 365.25) | round(1) }}</dd></div>
+    <div><dt>Sex</dt><dd>{{ 'Female' if patient.female else 'Male' }}</dd></div>
+    <div><dt>Education</dt><dd>{{ patient.education_years }} years</dd></div>
+    <div><dt>APOE ε4 copies</dt><dd>{{ patient.apoe4 if patient.apoe4 is not none else 'not genotyped' }}</dd></div>
+    <div><dt>Visits</dt><dd>{{ visits | length }}</dd></div>
+    <div><dt>Ledger key</dt><dd class="mono" title="HMAC of the patient number: the only patient reference on the ledger">{{ patient_hash[:16] }}…</dd></div>
+  </dl>
+</div>
+
+<div class="grid-2">
+  <section class="card" id="forecast" aria-labelledby="forecast-title">
+    <div class="card-head">
+      <h2 id="forecast-title">Forecast from the last visit</h2>
+      {% if latest %}
+      <form method="post" action="{{ url_for('clinic.forecast', patient_id=patient.id) }}" data-busy="Running on the accelerator…">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit">Predict</button>
+      </form>
+      {% endif %}
+    </div>
+    {% if not latest %}
+      <p class="muted">Record a first visit to forecast.</p>
+    {% elif not forecasts %}
+      <p class="muted">Probability of each diagnosis at 6, 12, 24 and 36 months after the visit of {{ latest.visit_date }}, from the patient's age, sex, education, APOE ε4, MMSE, CDR-SB, FAQ and hippocampal volume.</p>
+    {% else %}
+      <p class="small muted" style="margin:0">From the <span class="dx {{ latest.diagnosis }}">{{ latest.diagnosis }}</span> visit of {{ latest.visit_date }} · probability of each state after</p>
+      {% for f in forecasts %}
+        <div class="fc-row">
+          <span class="h">{{ f.horizon_months | int }} months</span>
+          <div class="bar" role="img" aria-label="{% for s in states %}{{ s }} {{ f.probabilities[s] | pct }}{% if not loop.last %}, {% endif %}{% endfor %}">
+            {% for s in states %}{% set p = f.probabilities[s] %}{% if p > 0.004 %}
+              <span class="{{ s }}" style="width: {{ (100 * p) | round(2) }}%" title="{{ s }} {{ p | pct }}">{% if p >= 0.09 %}{{ s }} {{ (100 * p) | round | int }}%{% endif %}</span>
+            {% endif %}{% endfor %}
+          </div>
+        </div>
+      {% endfor %}
+      <div class="legend">{% for s in states %}<span><i class="{{ s }}" style="background: var(--{{ s | lower }})"></i>{{ s }}</span>{% endfor %}</div>
+      {% set f0 = forecasts[0] %}
+      <div class="chipline">
+        {% if f0.backend == 'fpga-simulation' %}
+          Computed by the FPGA accelerator (cycle-accurate RTL simulation, driven through its AXI4-Lite registers):
+          {{ forecasts | map(attribute='cycles') | join(', ') }} cycles,
+          i.e. {{ ((forecasts | map(attribute='cycles') | max) / clock_mhz) | round(2) }} µs at {{ clock_mhz | int }} MHz on the chip.
+        {% else %}
+          Computed in software ({{ f0.backend }}).
+        {% endif %}
+        <br>Model {{ f0.model_version[:12] }} · {{ f0.created_at.strftime('%Y-%m-%d %H:%M') }} · by {{ f0.doctor }}
+        {% if imputed %}<br>Not measured, training median used: {{ imputed | join(', ') }}{% endif %}
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="card" id="new-visit" aria-labelledby="visit-title">
+    <h2 id="visit-title">Record a visit</h2>
+    <form method="post" action="{{ url_for('clinic.add_visit', patient_id=patient.id) }}" data-busy="Saving and anchoring…">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="fields">
+        <div class="field"><label for="visit_date">Visit date</label>
+          <input id="visit_date" name="visit_date" type="date" required value="{{ form.visit_date or '' }}"></div>
+        <div class="field"><label for="diagnosis">Diagnosis</label>
+          <select id="diagnosis" name="diagnosis" required>
+            <option value="" disabled {% if not form.diagnosis %}selected{% endif %}>Choose</option>
+            <option value="CN" {% if form.diagnosis == 'CN' %}selected{% endif %}>CN · cognitively normal</option>
+            <option value="MCI" {% if form.diagnosis == 'MCI' %}selected{% endif %}>MCI · mild cognitive impairment</option>
+            <option value="AD" {% if form.diagnosis == 'AD' %}selected{% endif %}>AD · Alzheimer's dementia</option>
+          </select></div>
+        <div class="field"><label for="mmse">MMSE (0–30)</label>
+          <input id="mmse" name="mmse" type="number" min="0" max="30" step="1" value="{{ form.mmse or '' }}"></div>
+        <div class="field"><label for="cdrsb">CDR-SB (0–18)</label>
+          <input id="cdrsb" name="cdrsb" type="number" min="0" max="18" step="0.5" value="{{ form.cdrsb or '' }}"></div>
+        <div class="field"><label for="faq">FAQ (0–30)</label>
+          <input id="faq" name="faq" type="number" min="0" max="30" step="1" value="{{ form.faq or '' }}"></div>
+        <div class="field"><label for="hippo_z">Hippocampus z-score</label>
+          <input id="hippo_z" name="hippo_z" type="number" min="-6" max="6" step="0.01" value="{{ form.hippo_z or '' }}">
+          <span class="hint">Volume vs. age/ICV norm; empty if no MRI.</span></div>
+        <div class="field wide"><label for="notes">Notes</label>
+          <textarea id="notes" name="notes" maxlength="2000">{{ form.notes or '' }}</textarea></div>
+      </div>
+      <p class="small muted">Saved in the clinic database, then its fingerprint and diagnosis are written to the ledger, signed as {{ doctor.username }}. Visits cannot be edited afterwards.</p>
+      <div class="actions"><button type="submit">Save visit</button></div>
+    </form>
+  </section>
+</div>
+
+<section class="card" aria-labelledby="history-title">
+  <div class="card-head">
+    <h2 id="history-title">Visit history</h2>
+    {% if unanchored %}
+    <form method="post" action="{{ url_for('clinic.anchor', patient_id=patient.id) }}" data-busy="Sending…">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit">Send {{ unanchored }} visit(s) to ledger</button>
+    </form>
+    {% endif %}
+  </div>
+
+  {% if verify %}
+    {% if verify.match and verify.database_consistent %}
+      <div class="verify good" role="status">Visit verified: the database record matches the fingerprint on the ledger,
+        written by {{ verify.recorded_by }} on {{ verify.timestamp[:10] }} (transaction <span class="mono">{{ verify.tx_id[:12] }}…</span>).</div>
+    {% elif not verify.on_ledger %}
+      <div class="verify bad" role="alert">This visit is not on the ledger yet, so it cannot be verified.</div>
+    {% else %}
+      <div class="verify bad" role="alert">Mismatch: the record in the database is not the one anchored on the ledger
+        (written by {{ verify.recorded_by }} on {{ (verify.timestamp or '')[:10] }}). It was changed after it was recorded.</div>
+    {% endif %}
+  {% endif %}
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Date</th><th class="num">Month</th><th>Diagnosis</th><th class="num">MMSE</th><th class="num">CDR-SB</th>
+        <th class="num">FAQ</th><th class="num">Hippo z</th><th>Doctor</th>
+        <th class="num" title="Probability the model gave this diagnosis at the previous visit">Model gave</th><th>Ledger</th><th></th></tr></thead>
+      <tbody>
+      {% for v in visits | reverse %}
+        <tr id="visit-{{ v.id }}" {% if verify and verify.visit_id == v.id %}class="target"{% endif %}>
+          <td>{{ v.visit_date }}</td>
+          <td class="num">{{ v.v_month }}</td>
+          <td><span class="dx {{ v.diagnosis }}">{{ v.diagnosis }}</span></td>
+          <td class="num">{{ v.mmse if v.mmse is not none else '–' }}</td>
+          <td class="num">{{ v.cdrsb if v.cdrsb is not none else '–' }}</td>
+          <td class="num">{{ v.faq if v.faq is not none else '–' }}</td>
+          <td class="num">{{ v.hippo_z if v.hippo_z is not none else '–' }}</td>
+          <td class="small">{{ v.doctor }}</td>
+          <td class="num">{{ v.predicted_probability | pct if v.predicted_probability is not none else 'baseline' }}</td>
+          <td>
+            <span class="status {{ v.ledger_status }}" {% if v.ledger_error %}title="{{ v.ledger_error }}"{% endif %}>{{ v.ledger_status }}</span>
+            {% if v.ledger_tx_id %}<span class="mono muted" title="{{ v.ledger_tx_id }}">{{ v.ledger_tx_id[:8] }}</span>{% endif %}
+          </td>
+          <td>
+            <form class="inline" method="post" action="{{ url_for('clinic.verify', visit_id=v.id) }}" data-busy="…">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="patient_id" value="{{ patient.id }}">
+              <button class="secondary small" type="submit">Verify</button>
+            </form>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="11" class="empty">No visit yet. Record the baseline visit above.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

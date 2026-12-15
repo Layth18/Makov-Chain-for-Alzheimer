@@ -1,0 +1,19 @@
+{% extends "clinic/base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<div class="card login">
+  <h1>Doctor sign-in</h1>
+  <p class="sub small">Use the account issued by the clinic's certificate authority. Every visit you record is signed with your own identity.</p>
+  {% if error %}<div class="flash error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" data-busy="Signing in…">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="fields" style="grid-template-columns: 1fr">
+      <div class="field"><label for="username">Username</label>
+        <input id="username" name="username" autocomplete="username" required autofocus value="{{ request.form.username or '' }}"></div>
+      <div class="field"><label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required></div>
+    </div>
+    <div class="actions"><button type="submit">Sign in</button></div>
+  </form>
+</div>
+{% endblock %}

@@ -94,3 +94,8 @@ fabric-samples/**/*.tar.gz
 .DS_Store
 Thumbs.db
 .vscode/
+### ---- Clinic station secrets (NEVER push) ----
+.env
+*.env
+!.env.example
+**/dev-credentials.txt

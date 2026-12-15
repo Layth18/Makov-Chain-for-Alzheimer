@@ -2,17 +2,21 @@
 
 Summer internship project (ENIS, GI2). It models the CN → MCI → AD continuum on
 ADNI data, accelerates the forecast on an FPGA, and keeps an auditable record of
-confirmed transitions on Hyperledger Fabric.
+confirmed transitions on Hyperledger Fabric. The clinic station joins the three:
+a doctor signs in with their Fabric identity, forecasts on the accelerator, and
+records visits in PostgreSQL with a fingerprint anchored on the ledger.
 
 ```
 Dataset/run_pipeline.R      ADNIMERGE2 tables -> one row per (patient, visit)      [R]
 Models/alzmarkov/           models, evaluation, training, fixed-point reference   [Python]
 Models/artifacts/           trained parameters (model.json) and evaluation reports
-Models/web/                 Markov Console (Flask)
+Models/web/                 Markov Console (Flask) + clinic station at /clinic
+Models/clinic/              clinic station: PostgreSQL, doctor sign-in, visits    [Python]
 Models/hardware/rtl/        CTMC accelerator: ctmc_core.v + AXI4-Lite wrapper     [Verilog]
 Models/hardware/tb/         testbench + golden vectors from the Python reference
 Models/hardware/vivado/     non-project Vivado build script (xc7z020, 100 MHz)
 Models/blockchain/          TransitionContract chaincode + Fabric Gateway client  [Node.js]
+                            + clinic-network.sh (mock network with CAs)
 Models/tests/               pytest suite
 ```
 
@@ -82,11 +86,31 @@ The power figure is Vivado's vectorless estimate, not a board measurement.
 
 ## The ledger
 
-Only **confirmed** transitions are recorded, and no clinical values go on chain:
-a record holds an HMAC of the patient id, the transition, an HMAC of the
-off-chain clinical record (to prove later that it was not edited), the model
-version and the probability the model gave that transition. Only the
-organisations named at `InitLedger` (the clinics) can write.
+Only **confirmed** diagnoses are recorded, and no clinical values go on chain.
+A record holds:
+* an HMAC of the patient id;
+* the visit (or transition);
+* an HMAC of the off-chain clinical record, to prove later that it was not edited;
+* the model version and the probability the model gave beforehand;
+* the doctor who signed it.
+
+Writers must belong to an organisation named at `InitLedger`, and their
+certificate must carry an allowed role (`doctor` by default). `RecordVisit`
+chains a patient's visits and derives each transition from the previous visit
+stored on the ledger.
+
+## The clinic station
+
+`Models/clinic/` connects the parts:
+* sign-in through the Fabric CA;
+* a forecast from the patient's last visit, run on the accelerator (in RTL
+  simulation through its AXI4-Lite registers when no board is attached);
+* new visits saved in PostgreSQL and anchored on the ledger under the doctor's
+  own identity;
+* a Verify button that compares the database with the ledger.
+
+Development uses mock patients only. See [Models/clinic/README.md](Models/clinic/README.md)
+for the setup and for what a clinic must provide to run it on its own servers.
 
 ## Running it
 
@@ -107,10 +131,16 @@ python web/app.py                # Markov Console on http://localhost:5000
 python -m alzmarkov.simulate     # regenerate constants + vectors, run the RTL testbench
 # in Vivado (Tcl console or batch), from Models/hardware/vivado/:  source build.tcl
 
-# 4. ledger (Fabric test-network running, chaincode deployed as "transitioncc")
+# 4. research ledger: bulk import of ADNI transitions (Fabric test-network running,
+#    chaincode deployed as "transitioncc"; init without a role so User1 may import)
 cd blockchain/gateway-client; npm install; node submit.js init '["Org1MSP"]'; cd ../..
 $env:PATIENT_HASH_SALT = "<secret kept by the clinic>"
 python -m alzmarkov.ledger --limit 100 --submit
+
+# 5. clinic station, mock data (see clinic/README.md)
+wsl bash blockchain/clinic-network.sh up
+python -m clinic.setup_dev
+python web/app.py                # http://localhost:5000/clinic
 
 # tests
 python -m pytest tests

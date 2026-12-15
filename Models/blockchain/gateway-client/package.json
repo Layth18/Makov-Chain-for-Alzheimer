@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@grpc/grpc-js": "^1.12.0",
-    "@hyperledger/fabric-gateway": "^1.7.0"
+    "@hyperledger/fabric-gateway": "^1.7.0",
+    "fabric-ca-client": "^2.2.20"
   }
 }

@@ -1,0 +1,39 @@
+{% extends "clinic/base.html" %}
+{% block title %}New patient{% endblock %}
+{% block content %}
+<h1>New patient</h1>
+<p class="sub">Enrolment is month 0 of the follow-up. The model covers patients aged 40 to 100.</p>
+<div class="card">
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="fields">
+      <div class="field"><label for="code">Patient number</label>
+        <input id="code" name="code" required maxlength="32" value="{{ form.code or '' }}" placeholder="e.g. P-00042"></div>
+      <div class="field wide"><label for="full_name">Full name</label>
+        <input id="full_name" name="full_name" required maxlength="120" value="{{ form.full_name or '' }}"></div>
+      <div class="field"><label for="birth_date">Date of birth</label>
+        <input id="birth_date" name="birth_date" type="date" required value="{{ form.birth_date or '' }}"></div>
+      <div class="field"><label for="female">Sex</label>
+        <select id="female" name="female" required>
+          <option value="" {% if not form.female %}selected{% endif %} disabled>Choose</option>
+          <option value="1" {% if form.female == '1' %}selected{% endif %}>Female</option>
+          <option value="0" {% if form.female == '0' %}selected{% endif %}>Male</option>
+        </select></div>
+      <div class="field"><label for="education_years">Years of education</label>
+        <input id="education_years" name="education_years" type="number" min="0" max="30" step="1" required value="{{ form.education_years or '' }}"></div>
+      <div class="field"><label for="apoe4">APOE ε4 copies</label>
+        <select id="apoe4" name="apoe4">
+          <option value="">Not genotyped</option>
+          {% for n in ['0', '1', '2'] %}<option value="{{ n }}" {% if form.apoe4 == n %}selected{% endif %}>{{ n }}</option>{% endfor %}
+        </select>
+        <span class="hint">Unknown values use the training median.</span></div>
+      <div class="field"><label for="enrolled_on">Enrolment date</label>
+        <input id="enrolled_on" name="enrolled_on" type="date" required value="{{ form.enrolled_on or '' }}"></div>
+    </div>
+    <div class="actions">
+      <button type="submit">Create patient</button>
+      <a href="{{ url_for('clinic.patients') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
