@@ -12,7 +12,7 @@ set rtl     [file join $here .. rtl]
 set reports [file join $here reports]
 file mkdir $reports
 
-read_verilog [list [file join $rtl ctmc_core.v] [file join $rtl ctmc_axi_lite.v]]
+read_verilog [list [file join $rtl pipe_mul.v] [file join $rtl ctmc_core.v] [file join $rtl ctmc_axi_lite.v]]
 read_xdc -mode out_of_context [file join $here ctmc.xdc]
 
 synth_design -top ctmc_axi_lite -part $part -mode out_of_context -include_dirs [list $rtl]

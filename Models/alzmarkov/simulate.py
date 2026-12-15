@@ -25,7 +25,8 @@ def run_simulation() -> str:
     binary = BUILD_DIR / "tb_ctmc.vvp"
     subprocess.run(
         ["iverilog", "-g2005", "-I", str(rtl), "-I", str(tb), "-o", str(binary),
-         str(tb / "tb_ctmc.v"), str(rtl / "ctmc_core.v"), str(rtl / "ctmc_axi_lite.v")],
+         str(tb / "tb_ctmc.v"), str(rtl / "pipe_mul.v"), str(rtl / "ctmc_core.v"),
+         str(rtl / "ctmc_axi_lite.v")],
         check=True, capture_output=True, text=True,
     )
     # $readmemh paths are relative to the working directory: run from tb/

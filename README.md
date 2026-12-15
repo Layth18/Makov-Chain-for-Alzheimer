@@ -56,12 +56,29 @@ P(s + t) = P(s) P(t)), which a classifier of "next state" is not.
 3. scaling and squaring: `B = Q dt / 2^s` with `‖B‖ ≤ 0.5`, a degree-10 Taylor
    series in Horner form, then `s` squarings, on a 9-multiplier 3×3 matrix unit.
 
+Every multiplier is pipelined over 5 cycles (`pipe_mul.v`) and the operations
+of each step are streamed through it, so no path holds more than one multiply.
+
 Formats: inputs Q16.16, intensities Q8.24, matrices Q2.30. The RTL reproduces
 `alzmarkov.hardware.ctmc_fixed` **bit for bit** on 207 test profiles; that
 fixed-point model is within 1.1e-4 (probability) of the floating-point model.
-One forecast takes about 234 cycles (≈2.3 µs at 100 MHz). The AXI4-Lite wrapper
-exposes inputs, outputs, a cycle counter and the model's version id
-(register map in `ctmc_axi_lite.v`).
+One forecast takes 333 cycles on average (max 383), about 3.3 µs at 100 MHz.
+The AXI4-Lite wrapper exposes inputs, outputs, a cycle counter and the model's
+version id (register map in `ctmc_axi_lite.v`).
+
+Implementation on the Zynq-7020 (xc7z020clg400-1, Vivado 2026.1, out of context,
+AXI wrapper included):
+
+| Resource / metric | Used | Share of device |
+|---|---|---|
+| LUTs | 3,592 | 6.8% |
+| Registers | 2,964 | 2.8% |
+| DSP48E1 | 40 | 18.2% |
+| Block RAM tiles | 1 | 0.7% |
+| Timing at 100 MHz | met, worst slack +0.55 ns | |
+| Power (estimate) | 0.182 W (0.078 W dynamic) | |
+
+The power figure is Vivado's vectorless estimate, not a board measurement.
 
 ## The ledger
 
